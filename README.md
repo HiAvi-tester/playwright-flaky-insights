@@ -10,6 +10,10 @@ A CLI that reads Playwright JSON reports from many test runs and shows:
 4. A static **HTML dashboard** and a **Markdown summary**
 5. A **GitHub Actions** workflow that posts the summary as a PR comment
 
+## Preview
+
+![HTML dashboard generated from 11 runs](docs/report.png)
+
 ## Architecture
 
 ```
@@ -29,7 +33,7 @@ flowchart LR
 ## Quick start
 
 ```bash
-nvm use            # Node 20+
+nvm use            # Node 22+
 npm install
 npm run check      # typecheck + lint + format check + unit tests
 
