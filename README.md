@@ -16,48 +16,83 @@ A CLI that reads Playwright JSON reports from many test runs and shows:
 playwright test ─► runs/*.json ─► parser ─► SQLite ─► analysis ─► report.md / report.html ─► PR comment
 ```
 
-_(Mermaid diagram coming in M11.)_
+```mermaid
+flowchart LR
+  A[playwright test] --> B[runs/*.json]
+  B --> C[parser]
+  C --> D[(SQLite)]
+  D --> E[analysis]
+  E --> F[report.md / index.html]
+  F --> G[PR comment]
+```
 
 ## Quick start
 
 ```bash
 nvm use            # Node 20+
 npm install
-npm run dev        # toolchain sanity check
-npm run check      # typecheck + lint + format check
+npm run check      # typecheck + lint + format check + unit tests
+
+# collect history: run the demo suite 5 times (each report is saved to runs/)
+npm run flaky -- collect --runs 5 -- e2e/flaky
+
+# load runs/ into SQLite and print the Markdown summary
+npm run flaky -- all --out reports/summary.md --html reports/index.html
 ```
+
+### Commands
+
+| Command                                   | What it does                                                                                        |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `flaky collect [--runs N] [-- <pw args>]` | Run Playwright N times, saving each JSON report to `runs/` (`--no-run` just copies the last report) |
+| `flaky ingest`                            | Parse `runs/*.json` into `data/history.db` (safe to repeat)                                         |
+| `flaky report [--out F] [--html F]`       | Markdown summary to stdout or a file, plus an optional HTML dashboard                               |
+| `flaky all`                               | `ingest` then `report`                                                                              |
+
+Options: `--db`, `--runs-dir`, `--last N` (newest N runs), `--top N`.
 
 ## Project layout
 
-| Path            | Purpose                                      |
-| --------------- | -------------------------------------------- |
-| `e2e/`          | Playwright demo suite (stable + flaky)       |
-| `src/parser/`   | Playwright JSON → typed `TestResult` records |
-| `src/storage/`  | SQLite persistence                           |
-| `src/analysis/` | Flakiness, performance, failure clustering   |
-| `src/report/`   | Markdown + HTML report generation            |
-| `src/cli/`      | `flaky` CLI commands                         |
-| `runs/`         | Collected JSON reports (gitignored)          |
-| `data/`         | SQLite database (gitignored)                 |
+| Path             | Purpose                                      |
+| ---------------- | -------------------------------------------- |
+| `e2e/`           | Playwright demo suite (stable + flaky)       |
+| `src/parser/`    | Playwright JSON → typed `TestResult` records |
+| `src/storage/`   | SQLite persistence                           |
+| `src/analysis/`  | Flakiness, performance, failure clustering   |
+| `src/report/`    | Markdown + HTML report generation            |
+| `src/collector/` | Runs Playwright N times, saves reports       |
+| `src/cli/`       | `flaky` CLI commands                         |
+| `runs/`          | Collected JSON reports (gitignored)          |
+| `data/`          | SQLite database (gitignored)                 |
 
 ## Roadmap
 
 - [x] M0 Project setup
-- [ ] M1 Demo suite
-- [ ] M2 Run collector
-- [ ] M3 Parser
-- [ ] M4 Storage
-- [ ] M5 Flakiness analysis
-- [ ] M6 Performance analysis
-- [ ] M7 Failure clustering
-- [ ] M8 Reports
-- [ ] M9 CLI
-- [ ] M10 CI
-- [ ] M11 Polish
+- [x] M1 Demo suite
+- [x] M2 Run collector
+- [x] M3 Parser
+- [x] M4 Storage
+- [x] M5 Flakiness analysis
+- [x] M6 Performance analysis
+- [x] M7 Failure clustering
+- [x] M8 Reports
+- [x] M9 CLI
+- [x] M10 CI
+- [x] M11 Polish
 
 ## How the flakiness score works
 
-_Coming in M5._
+Each run of a test is _unstable_ if it needed a retry (**flaky** outcome) or failed outright.
+
+`score = Σ weight·unstable / Σ weight`, where a run `N` runs ago has `weight = 0.5^(N / 10)`.
+
+- Recent behaviour dominates: a test fixed weeks ago fades out, a newly flaky test rises fast.
+- A test that **never passed** in any run is _broken_, not flaky. It is deterministic, so it is listed separately.
+- Skipped runs are ignored, and tests seen in fewer than 2 runs are not scored.
+
+**Slow tests** use p50/p95 of the final attempt's duration over passing runs; the trend compares the median of the newest half of runs with the oldest half.
+
+**Failure clusters** mask volatile parts of the first error line (numbers, quoted strings, URLs, hex ids) and group by the result, so "Timeout 5200ms" and "Timeout 30000ms" count as one root cause.
 
 ## License
 

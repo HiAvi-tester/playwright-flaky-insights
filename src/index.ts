@@ -1,10 +1,8 @@
-// Placeholder entry point. It only proves the toolchain (tsx + strict TS + ESM) works.
-// It will be replaced by the real CLI in M9.
+import { main } from "./cli/index.js";
 
-const TOOL_NAME = "playwright-flaky-insights";
-
-function main(): void {
-  console.log(`${TOOL_NAME}: toolchain OK (Node ${process.version})`);
+try {
+  process.exitCode = main(process.argv.slice(2));
+} catch (err) {
+  console.error(`error: ${err instanceof Error ? err.message : String(err)}`);
+  process.exitCode = 1;
 }
-
-main();

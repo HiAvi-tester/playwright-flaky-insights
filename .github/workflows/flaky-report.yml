@@ -1,0 +1,81 @@
+name: Flaky test report
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *" # nightly: keeps the history growing even without PRs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write # needed to post the PR comment
+
+concurrency:
+  group: flaky-report-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      # History = the SQLite file. Each run restores the newest one and saves a new copy.
+      - name: Restore history
+        uses: actions/cache/restore@v4
+        with:
+          path: data/history.db
+          key: flaky-history-${{ github.run_id }}
+          restore-keys: flaky-history-
+
+      # Run the suite 3 times so one run is enough to see retry/flake patterns.
+      # Failing tests are expected here, so this step never fails the job.
+      - name: Collect runs
+        run: npm run flaky -- collect --runs 3
+        continue-on-error: true
+
+      - name: Build report
+        run: npm run flaky -- all --out reports/summary.md --html reports/index.html --last 50
+
+      - name: Save history
+        uses: actions/cache/save@v4
+        with:
+          path: data/history.db
+          key: flaky-history-${{ github.run_id }}
+
+      - name: Add to job summary
+        run: cat reports/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flaky-report
+          path: |
+            reports/
+            runs/
+
+      - name: Post or update PR comment
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const marker = "<!-- playwright-flaky-insights -->";
+            const body = marker + "\n" + fs.readFileSync("reports/summary.md", "utf8");
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, { owner, repo, issue_number });
+            const existing = comments.find((c) => c.body && c.body.startsWith(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }

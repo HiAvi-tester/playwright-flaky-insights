@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { analyze } from "../analysis/index.js";
+import { makeHistory } from "../test-helpers.js";
+import { escapeHtml, renderHtml, renderMarkdown } from "./index.js";
+
+const analysis = analyze([
+  ...makeHistory("<img onerror=x> | pipe", ["flaky", "passed", "flaky"], {
+    error: "<script>alert(1)</script>",
+  }),
+]);
+
+describe("reports", () => {
+  it("markdown lists the flaky test and escapes table pipes", () => {
+    const md = renderMarkdown(analysis);
+    expect(md).toContain("### Flaky tests");
+    expect(md).toContain("\\| pipe");
+  });
+
+  it("html escapes untrusted text", () => {
+    const html = renderHtml(analysis);
+    expect(html).not.toContain("<script>alert");
+    expect(html).not.toContain("<img onerror");
+    expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("escapeHtml handles quotes", () => {
+    expect(escapeHtml(`"'&`)).toBe("&quot;&#39;&amp;");
+  });
+});

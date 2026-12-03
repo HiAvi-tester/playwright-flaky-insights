@@ -6,3 +6,5 @@ reports/
 test-results/
 playwright-report/
 package-lock.json
+pw-results/
+test-results/
