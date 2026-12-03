@@ -1,4 +1,5 @@
 import type { Analysis } from "../analysis/index.js";
+import { formatTrend } from "./format.js";
 
 const pct = (n: number): string => `${(n * 100).toFixed(0)}%`;
 const secs = (ms: number): string => `${(ms / 1000).toFixed(1)}s`;
@@ -40,8 +41,7 @@ export function renderMarkdown(a: Analysis, opts: ReportOptions = {}): string {
   else {
     lines.push("| Test | p50 | p95 | Trend |", "| --- | ---: | ---: | ---: |");
     for (const t of a.slow.slice(0, top)) {
-      const trend =
-        t.trendPct === null ? "n/a" : `${t.trendPct >= 0 ? "+" : ""}${t.trendPct.toFixed(0)}%`;
+      const trend = formatTrend(t.trendPct);
       lines.push(`| ${cell(t.title)} | ${secs(t.p50Ms)} | ${secs(t.p95Ms)} | ${trend} |`);
     }
     lines.push("");
