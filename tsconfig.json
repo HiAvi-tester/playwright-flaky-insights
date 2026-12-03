@@ -1,0 +1,32 @@
+{
+  "compilerOptions": {
+    // Node 20+ understands ES2022 natively, so no down-levelling needed.
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    // TS 6 no longer auto-loads every @types/* package; list the globals we use.
+    "types": ["node"],
+
+    // NodeNext = follow Node's real ESM rules (that's why relative imports need ".js").
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    // The whole point: catch null/undefined and type mistakes at compile time.
+    "strict": true,
+    // arr[i] is typed as T | undefined, because an index can be out of range.
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+
+    // We import JSON reports and need interop with CommonJS packages (e.g. better-sqlite3).
+    "resolveJsonModule": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+
+    "outDir": "dist",
+    "rootDir": ".",
+    "sourceMap": true
+  },
+  "include": ["src/**/*.ts", "e2e/**/*.ts", "*.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}
