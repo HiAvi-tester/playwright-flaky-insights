@@ -4,7 +4,7 @@
   "description": "CLI that analyses Playwright JSON reports across many runs: flaky tests, slow tests, failure clusters.",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=20"
   },
   "scripts": {
     "dev": "tsx src/index.ts",
