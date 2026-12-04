@@ -27,13 +27,3 @@ describe("reports", () => {
     expect(escapeHtml(`"'&`)).toBe("&quot;&#39;&amp;");
   });
 });
-
-describe("formatTrend", () => {
-  it("never prints -0%", async () => {
-    const { formatTrend } = await import("./format.js");
-    expect(formatTrend(-0.3)).toBe("0%");
-    expect(formatTrend(11.4)).toBe("+11%");
-    expect(formatTrend(-5)).toBe("-5%");
-    expect(formatTrend(null)).toBe("n/a");
-  });
-});

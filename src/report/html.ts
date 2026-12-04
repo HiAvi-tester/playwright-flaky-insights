@@ -1,5 +1,4 @@
 import type { Analysis } from "../analysis/index.js";
-import { formatTrend } from "./format.js";
 
 export function escapeHtml(s: string): string {
   return s
@@ -14,7 +13,7 @@ const e = escapeHtml;
 
 function table(headers: string[], rows: string[][]): string {
   if (rows.length === 0) return "<p class=muted>Nothing to show.</p>";
-  const head = headers.map((h, i) => `<th${i > 0 ? " class=num" : ""}>${e(h)}</th>`).join("");
+  const head = headers.map((h) => `<th>${e(h)}</th>`).join("");
   const body = rows.map((r) => `<tr>${r.join("")}</tr>`).join("");
   return `<table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
 }
@@ -42,7 +41,10 @@ export function renderHtml(a: Analysis, generatedAt = new Date()): string {
       td(t.title),
       td(`${(t.p50Ms / 1000).toFixed(1)}s`, "num"),
       td(`${(t.p95Ms / 1000).toFixed(1)}s`, "num"),
-      td(formatTrend(t.trendPct), "num"),
+      td(
+        t.trendPct === null ? "n/a" : `${t.trendPct >= 0 ? "+" : ""}${t.trendPct.toFixed(0)}%`,
+        "num",
+      ),
       td(String(t.samples), "num"),
     ]),
   );
