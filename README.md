@@ -55,6 +55,11 @@ npm run flaky -- all --out reports/summary.md --html reports/index.html
 
 Options: `--db`, `--runs-dir`, `--last N` (newest N runs), `--top N`.
 
+Report options:
+
+- `--json FILE` writes the full analysis as JSON, for dashboards and other tools.
+- `--fail-above S` exits with code 2 if any flaky test scores above `S` (0 to 1), so CI can block a PR on new flakiness. Example: `npm run flaky -- all --fail-above 0.3`.
+
 ## Project layout
 
 | Path             | Purpose                                      |

@@ -23,6 +23,13 @@ describe("reports", () => {
     expect(html).toContain("&lt;script&gt;");
   });
 
+  it("json export round-trips the analysis", async () => {
+    const { renderJson } = await import("./index.js");
+    const parsed = JSON.parse(renderJson(analysis)) as typeof analysis;
+    expect(parsed.runCount).toBe(analysis.runCount);
+    expect(parsed.flaky[0]?.title).toBe(analysis.flaky[0]?.title);
+  });
+
   it("escapeHtml handles quotes", () => {
     expect(escapeHtml(`"'&`)).toBe("&quot;&#39;&amp;");
   });
