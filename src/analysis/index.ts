@@ -5,6 +5,7 @@ import { analyzePerformance, type SlowTest } from "./performance.js";
 
 export * from "./clustering.js";
 export * from "./flakiness.js";
+export * from "./gate.js";
 export * from "./performance.js";
 
 export interface Analysis {
