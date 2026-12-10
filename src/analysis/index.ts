@@ -7,6 +7,7 @@ export * from "./clustering.js";
 export * from "./diff.js";
 export * from "./timeline.js";
 export * from "./flakiness.js";
+export * from "./gate.js";
 export * from "./performance.js";
 
 export interface Analysis {

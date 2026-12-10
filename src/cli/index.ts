@@ -1,14 +1,27 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { analyze, diffHistory, findTests, testTimeline } from "../analysis/index.js";
+import {
+  analyze,
+  diffHistory,
+  findTests,
+  parseThreshold,
+  testsAboveThreshold,
+  testTimeline,
+} from "../analysis/index.js";
 import {
   collectReport,
   DEFAULT_REPORT,
   DEFAULT_RUNS_DIR,
   runAndCollect,
 } from "../collector/index.js";
-import { renderDiff, renderHtml, renderMarkdown, renderTimeline } from "../report/index.js";
+import {
+  renderDiff,
+  renderHtml,
+  renderJson,
+  renderMarkdown,
+  renderTimeline,
+} from "../report/index.js";
 import { DEFAULT_DB, ingestDir, loadHistory, openDb } from "../storage/index.js";
 
 const HELP = `flaky - find flaky and slow Playwright tests across many runs
@@ -20,12 +33,16 @@ Commands:
         Run the suite N times (default 1) and save each JSON report to runs/.
         With --no-run, just copy the existing ${DEFAULT_REPORT} into runs/.
   ingest   Load every report in runs/ into the SQLite database (idempotent).
-  report   Print a Markdown summary; --out FILE writes it, --html FILE writes the dashboard.
+  report   Print a Markdown summary; --out FILE writes it, --html FILE writes the dashboard,
+           --json FILE writes the full analysis as JSON.
   all      ingest + report in one step (what CI uses).
   diff     What changed: newest --window runs (default 10) vs. the runs before them:
            newly flaky, fixed, slower, new failure causes. --out FILE writes it.
   show <text>
            Run-by-run history of one test (matched by part of its title or file).
+
+Report options:
+  --fail-above S   exit with code 2 if any flaky test scores above S (0..1), for CI gating
 
 Common options:
   --db PATH        database file (default ${DEFAULT_DB})
@@ -59,6 +76,8 @@ export function main(argv: string[]): number {
       window: { type: "string", default: "10" },
       out: { type: "string" },
       html: { type: "string" },
+      json: { type: "string" },
+      "fail-above": { type: "string" },
       help: { type: "boolean", short: "h", default: false },
     },
   });
@@ -86,6 +105,8 @@ export function main(argv: string[]): number {
     case "ingest":
     case "report":
     case "all": {
+      const threshold =
+        values["fail-above"] === undefined ? undefined : parseThreshold(values["fail-above"]);
       const db = openDb(values.db);
       try {
         if (command !== "report") {
@@ -98,6 +119,15 @@ export function main(argv: string[]): number {
         if (values.out) write(values.out, md);
         else console.log(md);
         if (values.html) write(values.html, renderHtml(analysis));
+        if (values.json) write(values.json, renderJson(analysis));
+        if (threshold !== undefined) {
+          const over = testsAboveThreshold(analysis.flaky, threshold);
+          if (over.length > 0) {
+            console.error(`${over.length} flaky test(s) score above ${threshold}:`);
+            for (const t of over) console.error(`  ${t.score.toFixed(2)}  ${t.file} > ${t.title}`);
+            return 2;
+          }
+        }
         return 0;
       } finally {
         db.close();
