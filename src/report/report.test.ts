@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyze } from "../analysis/index.js";
 import { makeHistory } from "../test-helpers.js";
+import type { Outcome } from "../types/index.js";
 import { escapeHtml, renderHtml, renderMarkdown } from "./index.js";
 
 const analysis = analyze([
@@ -21,6 +22,21 @@ describe("reports", () => {
     expect(html).not.toContain("<script>alert");
     expect(html).not.toContain("<img onerror");
     expect(html).toContain("&lt;script&gt;");
+  });
+
+  it("diff and timeline render readable text", async () => {
+    const { diffHistory, testTimeline } = await import("../analysis/index.js");
+    const { renderDiff, renderTimeline } = await import("./index.js");
+    const runs: Outcome[] = Array.from({ length: 6 }, (_, i) => (i < 3 ? "passed" : "flaky"));
+    const history = makeHistory("a | b", runs, { error: "boom" });
+    const md = renderDiff(diffHistory(history, { window: 3 }));
+    expect(md).toContain("### Newly flaky");
+    expect(md).toContain("a \\| b");
+    const t = testTimeline(history, history[0]?.testKey ?? "");
+    const text = renderTimeline(t as NonNullable<typeof t>);
+    expect(text).toContain("Verdict: flaky");
+    expect(text).toContain("FLAKY");
+    expect(text).toContain("boom");
   });
 
   it("escapeHtml handles quotes", () => {

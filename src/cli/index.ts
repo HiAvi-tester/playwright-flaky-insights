@@ -1,14 +1,14 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { analyze } from "../analysis/index.js";
+import { analyze, diffHistory, findTests, testTimeline } from "../analysis/index.js";
 import {
   collectReport,
   DEFAULT_REPORT,
   DEFAULT_RUNS_DIR,
   runAndCollect,
 } from "../collector/index.js";
-import { renderHtml, renderMarkdown } from "../report/index.js";
+import { renderDiff, renderHtml, renderMarkdown, renderTimeline } from "../report/index.js";
 import { DEFAULT_DB, ingestDir, loadHistory, openDb } from "../storage/index.js";
 
 const HELP = `flaky - find flaky and slow Playwright tests across many runs
@@ -22,6 +22,10 @@ Commands:
   ingest   Load every report in runs/ into the SQLite database (idempotent).
   report   Print a Markdown summary; --out FILE writes it, --html FILE writes the dashboard.
   all      ingest + report in one step (what CI uses).
+  diff     What changed: newest --window runs (default 10) vs. the runs before them:
+           newly flaky, fixed, slower, new failure causes. --out FILE writes it.
+  show <text>
+           Run-by-run history of one test (matched by part of its title or file).
 
 Common options:
   --db PATH        database file (default ${DEFAULT_DB})
@@ -52,6 +56,7 @@ export function main(argv: string[]): number {
       "runs-dir": { type: "string", default: DEFAULT_RUNS_DIR },
       last: { type: "string" },
       top: { type: "string", default: "10" },
+      window: { type: "string", default: "10" },
       out: { type: "string" },
       html: { type: "string" },
       help: { type: "boolean", short: "h", default: false },
@@ -93,6 +98,46 @@ export function main(argv: string[]): number {
         if (values.out) write(values.out, md);
         else console.log(md);
         if (values.html) write(values.html, renderHtml(analysis));
+        return 0;
+      } finally {
+        db.close();
+      }
+    }
+    case "diff": {
+      const db = openDb(values.db);
+      try {
+        const md = renderDiff(
+          diffHistory(loadHistory(db), { window: positive("window", values.window) }),
+        );
+        if (values.out) write(values.out, md);
+        else console.log(md);
+        return 0;
+      } finally {
+        db.close();
+      }
+    }
+    case "show": {
+      const query = positionals.slice(1).join(" ");
+      if (!query) {
+        console.error("Usage: flaky show <part of a test title or file>");
+        return 1;
+      }
+      const db = openDb(values.db);
+      try {
+        const history = loadHistory(db, positive("last", values.last));
+        const matches = findTests(history, query);
+        const [only, ...others] = matches;
+        if (!only) {
+          console.error(`No test matches "${query}".`);
+          return 1;
+        }
+        if (others.length > 0) {
+          console.error(`${matches.length} tests match "${query}"; be more specific:`);
+          for (const m of matches) console.error(`  ${m.file} > ${m.title}`);
+          return 1;
+        }
+        const timeline = testTimeline(history, only.testKey);
+        if (timeline) console.log(renderTimeline(timeline));
         return 0;
       } finally {
         db.close();
