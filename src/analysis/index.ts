@@ -4,6 +4,8 @@ import { analyzeFlakiness, type FlakyTest } from "./flakiness.js";
 import { analyzePerformance, type SlowTest } from "./performance.js";
 
 export * from "./clustering.js";
+export * from "./diff.js";
+export * from "./timeline.js";
 export * from "./flakiness.js";
 export * from "./gate.js";
 export * from "./performance.js";

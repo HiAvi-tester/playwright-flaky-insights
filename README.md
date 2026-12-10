@@ -52,6 +52,8 @@ npm run flaky -- all --out reports/summary.md --html reports/index.html
 | `flaky ingest`                            | Parse `runs/*.json` into `data/history.db` (safe to repeat)                                         |
 | `flaky report [--out F] [--html F]`       | Markdown summary to stdout or a file, plus an optional HTML dashboard                               |
 | `flaky all`                               | `ingest` then `report`                                                                              |
+| `flaky diff [--window N] [--out F]`       | What changed: newest N runs vs. the N before (newly flaky, fixed, slower, new failure causes)       |
+| `flaky show <text>`                       | Run-by-run history of one test, matched by part of its title or file                                |
 
 Options: `--db`, `--runs-dir`, `--last N` (newest N runs), `--top N`.
 
