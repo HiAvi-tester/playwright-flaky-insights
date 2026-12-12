@@ -46,14 +46,15 @@ npm run flaky -- all --out reports/summary.md --html reports/index.html
 
 ### Commands
 
-| Command                                   | What it does                                                                                        |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `flaky collect [--runs N] [-- <pw args>]` | Run Playwright N times, saving each JSON report to `runs/` (`--no-run` just copies the last report) |
-| `flaky ingest`                            | Parse `runs/*.json` into `data/history.db` (safe to repeat)                                         |
-| `flaky report [--out F] [--html F]`       | Markdown summary to stdout or a file, plus an optional HTML dashboard                               |
-| `flaky all`                               | `ingest` then `report`                                                                              |
-| `flaky diff [--window N] [--out F]`       | What changed: newest N runs vs. the N before (newly flaky, fixed, slower, new failure causes)       |
-| `flaky show <text>`                       | Run-by-run history of one test, matched by part of its title or file                                |
+| Command                                         | What it does                                                                                         |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `flaky collect [--runs N] [-- <pw args>]`       | Run Playwright N times, saving each JSON report to `runs/` (`--no-run` just copies the last report)  |
+| `flaky ingest`                                  | Parse `runs/*.json` into `data/history.db` (safe to repeat)                                          |
+| `flaky report [--out F] [--html F]`             | Markdown summary to stdout or a file, plus an optional HTML dashboard                                |
+| `flaky all`                                     | `ingest` then `report`                                                                               |
+| `flaky quarantine [--threshold S] [--format F]` | Flaky tests scoring above S (default 0.3) as a `list`, `json`, or a `grep` regex for `--grep-invert` |
+| `flaky diff [--window N] [--out F]`             | What changed: newest N runs vs. the N before (newly flaky, fixed, slower, new failure causes)        |
+| `flaky show <text>`                             | Run-by-run history of one test, matched by part of its title or file                                 |
 
 Options: `--db`, `--runs-dir`, `--last N` (newest N runs), `--top N`.
 
