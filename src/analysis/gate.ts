@@ -5,10 +5,10 @@ export function testsAboveThreshold(flaky: FlakyTest[], threshold: number): Flak
   return flaky.filter((t) => t.score > threshold).sort((a, b) => b.score - a.score);
 }
 
-/** Parse a --fail-above value; must be a number from 0 to 1. */
-export function parseThreshold(value: string): number {
+/** Parse a score threshold option (--fail-above by default); must be a number from 0 to 1. */
+export function parseThreshold(value: string, flag = "fail-above"): number {
   const n = Number(value);
   if (value.trim() === "" || !Number.isFinite(n) || n < 0 || n > 1)
-    throw new Error(`--fail-above must be a number between 0 and 1, got "${value}"`);
+    throw new Error(`--${flag} must be a number between 0 and 1, got "${value}"`);
   return n;
 }

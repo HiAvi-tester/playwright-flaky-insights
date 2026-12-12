@@ -19,7 +19,9 @@ import {
   renderDiff,
   renderHtml,
   renderJson,
+  parseQuarantineFormat,
   renderMarkdown,
+  renderQuarantine,
   renderTimeline,
 } from "../report/index.js";
 import { DEFAULT_DB, ingestDir, loadHistory, openDb } from "../storage/index.js";
@@ -36,6 +38,10 @@ Commands:
   report   Print a Markdown summary; --out FILE writes it, --html FILE writes the dashboard,
            --json FILE writes the full analysis as JSON.
   all      ingest + report in one step (what CI uses).
+  quarantine
+           List flaky tests scoring above --threshold (default 0.3), flakiest first.
+           --format list (default) | json | grep. "grep" prints a regex for
+           'npx playwright test --grep-invert "<regex>"' that skips exactly those tests.
   diff     What changed: newest --window runs (default 10) vs. the runs before them:
            newly flaky, fixed, slower, new failure causes. --out FILE writes it.
   show <text>
@@ -74,6 +80,8 @@ export function main(argv: string[]): number {
       last: { type: "string" },
       top: { type: "string", default: "10" },
       window: { type: "string", default: "10" },
+      threshold: { type: "string", default: "0.3" },
+      format: { type: "string", default: "list" },
       out: { type: "string" },
       html: { type: "string" },
       json: { type: "string" },
@@ -128,6 +136,20 @@ export function main(argv: string[]): number {
             return 2;
           }
         }
+        return 0;
+      } finally {
+        db.close();
+      }
+    }
+    case "quarantine": {
+      const threshold = parseThreshold(values.threshold, "threshold");
+      const format = parseQuarantineFormat(values.format);
+      const db = openDb(values.db);
+      try {
+        const { flaky } = analyze(loadHistory(db, positive("last", values.last)));
+        const out = renderQuarantine(testsAboveThreshold(flaky, threshold), format);
+        if (values.out) write(values.out, out);
+        else process.stdout.write(out);
         return 0;
       } finally {
         db.close();
