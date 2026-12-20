@@ -28,6 +28,9 @@ CREATE TABLE IF NOT EXISTS test_results (
   PRIMARY KEY (run_id, test_key)
 );
 CREATE INDEX IF NOT EXISTS idx_results_key ON test_results(test_key);
+CREATE TABLE IF NOT EXISTS pruned_runs (
+  run_id TEXT PRIMARY KEY
+);
 `;
 
 export function openDb(path = DEFAULT_DB): Db {
@@ -39,9 +42,10 @@ export function openDb(path = DEFAULT_DB): Db {
   return db;
 }
 
-/** Insert a run. Returns false (and changes nothing) if this run_id is already stored. */
+/** Insert a run. Returns false (and changes nothing) if this run_id is already stored or was pruned. */
 export function saveRun(db: Db, run: ParsedRun, sourceFile: string | null = null): boolean {
   const insert = db.transaction((): boolean => {
+    if (db.prepare("SELECT 1 FROM pruned_runs WHERE run_id = ?").get(run.runId)) return false;
     const res = db
       .prepare(
         "INSERT OR IGNORE INTO runs (run_id, started_at, duration_ms, source_file) VALUES (?, ?, ?, ?)",
@@ -140,4 +144,24 @@ export function loadHistory(db: Db, lastRuns?: number): HistoryEntry[] {
     durationMs: r.duration_ms,
     errorMessage: r.error_message,
   }));
+}
+
+/**
+ * Delete all but the newest `keep` runs. Their ids are remembered, so a later ingest of the same
+ * report files does not bring them back. With `dryRun`, only returns what would be removed.
+ */
+export function pruneRuns(db: Db, keep: number, dryRun = false): RunSummary[] {
+  if (!Number.isInteger(keep) || keep < 1) throw new Error("keep must be a positive integer");
+  const old = listRuns(db).slice(0, -keep);
+  if (dryRun || old.length === 0) return old;
+  const remember = db.prepare("INSERT OR IGNORE INTO pruned_runs (run_id) VALUES (?)");
+  const remove = db.prepare("DELETE FROM runs WHERE run_id = ?"); // results cascade
+  db.transaction(() => {
+    for (const r of old) {
+      remember.run(r.runId);
+      remove.run(r.runId);
+    }
+  })();
+  db.exec("VACUUM"); // give the disk space back
+  return old;
 }

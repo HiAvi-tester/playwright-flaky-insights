@@ -46,6 +46,10 @@ jobs:
       - name: Build report
         run: npm run flaky -- all --out reports/summary.md --html reports/index.html --last 50
 
+      # Stop the cached database growing forever. The report above reads the newest 50 runs.
+      - name: Prune old runs
+        run: npm run flaky -- prune --keep 100
+
       - name: Save history
         uses: actions/cache/save@v4
         with:
