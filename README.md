@@ -52,6 +52,7 @@ npm run flaky -- all --out reports/summary.md --html reports/index.html
 | `flaky ingest`                                  | Parse `runs/*.json` into `data/history.db` (safe to repeat)                                          |
 | `flaky report [--out F] [--html F]`             | Markdown summary to stdout or a file, plus an optional HTML dashboard                                |
 | `flaky all`                                     | `ingest` then `report`                                                                               |
+| `flaky prune --keep N [--dry-run]`              | Delete all but the newest N runs from the database; pruned runs are not re-ingested                  |
 | `flaky quarantine [--threshold S] [--format F]` | Flaky tests scoring above S (default 0.3) as a `list`, `json`, or a `grep` regex for `--grep-invert` |
 | `flaky diff [--window N] [--out F]`             | What changed: newest N runs vs. the N before (newly flaky, fixed, slower, new failure causes)        |
 | `flaky show <text>`                             | Run-by-run history of one test, matched by part of its title or file                                 |

@@ -24,7 +24,7 @@ import {
   renderQuarantine,
   renderTimeline,
 } from "../report/index.js";
-import { DEFAULT_DB, ingestDir, loadHistory, openDb } from "../storage/index.js";
+import { DEFAULT_DB, ingestDir, loadHistory, openDb, pruneRuns } from "../storage/index.js";
 
 const HELP = `flaky - find flaky and slow Playwright tests across many runs
 
@@ -38,6 +38,9 @@ Commands:
   report   Print a Markdown summary; --out FILE writes it, --html FILE writes the dashboard,
            --json FILE writes the full analysis as JSON.
   all      ingest + report in one step (what CI uses).
+  prune --keep N
+           Delete all but the newest N runs from the database. --dry-run only shows what
+           would be removed. Pruned runs are not re-ingested.
   quarantine
            List flaky tests scoring above --threshold (default 0.3), flakiest first.
            --format list (default) | json | grep. "grep" prints a regex for
@@ -75,6 +78,8 @@ export function main(argv: string[]): number {
     options: {
       runs: { type: "string", default: "1" },
       "no-run": { type: "boolean", default: false },
+      keep: { type: "string" },
+      "dry-run": { type: "boolean", default: false },
       db: { type: "string", default: DEFAULT_DB },
       "runs-dir": { type: "string", default: DEFAULT_RUNS_DIR },
       last: { type: "string" },
@@ -136,6 +141,23 @@ export function main(argv: string[]): number {
             return 2;
           }
         }
+        return 0;
+      } finally {
+        db.close();
+      }
+    }
+    case "prune": {
+      const keep = positive("keep", values.keep);
+      if (keep === undefined) {
+        console.error("Usage: flaky prune --keep N [--dry-run]");
+        return 1;
+      }
+      const db = openDb(values.db);
+      try {
+        const removed = pruneRuns(db, keep, values["dry-run"]);
+        const verb = values["dry-run"] ? "would remove" : "removed";
+        console.log(`${verb} ${removed.length} run(s), keeping the newest ${keep}`);
+        for (const r of removed) console.log(`  ${r.startedAt}`);
         return 0;
       } finally {
         db.close();
