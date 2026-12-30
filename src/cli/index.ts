@@ -4,6 +4,7 @@ import { parseArgs } from "node:util";
 import {
   analyze,
   diffHistory,
+  filterHistory,
   findTests,
   parseThreshold,
   testsAboveThreshold,
@@ -24,7 +25,15 @@ import {
   renderQuarantine,
   renderTimeline,
 } from "../report/index.js";
-import { DEFAULT_DB, ingestDir, loadHistory, openDb, pruneRuns } from "../storage/index.js";
+import {
+  type Db,
+  DEFAULT_DB,
+  type HistoryEntry,
+  ingestDir,
+  loadHistory,
+  openDb,
+  pruneRuns,
+} from "../storage/index.js";
 
 const HELP = `flaky - find flaky and slow Playwright tests across many runs
 
@@ -57,6 +66,8 @@ Common options:
   --db PATH        database file (default ${DEFAULT_DB})
   --runs-dir DIR   report folder (default ${DEFAULT_RUNS_DIR})
   --last N         only analyse the newest N runs
+  --project NAME   only this Playwright project, e.g. chromium (report, all, quarantine, diff, show)
+  --file TEXT      only spec files whose path contains TEXT (same commands)
   --top N          rows per table (default 10)
   -h, --help
 `;
@@ -83,6 +94,8 @@ export function main(argv: string[]): number {
       db: { type: "string", default: DEFAULT_DB },
       "runs-dir": { type: "string", default: DEFAULT_RUNS_DIR },
       last: { type: "string" },
+      project: { type: "string" },
+      file: { type: "string" },
       top: { type: "string", default: "10" },
       window: { type: "string", default: "10" },
       threshold: { type: "string", default: "0.3" },
@@ -108,6 +121,10 @@ export function main(argv: string[]): number {
     return n;
   };
 
+  // Every analysis command reads history through this, so --project / --file work everywhere.
+  const history = (db: Db, last?: number): HistoryEntry[] =>
+    filterHistory(loadHistory(db, last), { project: values.project, file: values.file });
+
   switch (command) {
     case "collect": {
       if (values["no-run"])
@@ -127,7 +144,7 @@ export function main(argv: string[]): number {
           console.error(`ingested ${added} new run(s), ${skipped} already stored`);
           if (command === "ingest") return 0;
         }
-        const analysis = analyze(loadHistory(db, positive("last", values.last)));
+        const analysis = analyze(history(db, positive("last", values.last)));
         const md = renderMarkdown(analysis, { top: positive("top", values.top) });
         if (values.out) write(values.out, md);
         else console.log(md);
@@ -168,7 +185,7 @@ export function main(argv: string[]): number {
       const format = parseQuarantineFormat(values.format);
       const db = openDb(values.db);
       try {
-        const { flaky } = analyze(loadHistory(db, positive("last", values.last)));
+        const { flaky } = analyze(history(db, positive("last", values.last)));
         const out = renderQuarantine(testsAboveThreshold(flaky, threshold), format);
         if (values.out) write(values.out, out);
         else process.stdout.write(out);
@@ -181,7 +198,7 @@ export function main(argv: string[]): number {
       const db = openDb(values.db);
       try {
         const md = renderDiff(
-          diffHistory(loadHistory(db), { window: positive("window", values.window) }),
+          diffHistory(history(db), { window: positive("window", values.window) }),
         );
         if (values.out) write(values.out, md);
         else console.log(md);
@@ -198,8 +215,8 @@ export function main(argv: string[]): number {
       }
       const db = openDb(values.db);
       try {
-        const history = loadHistory(db, positive("last", values.last));
-        const matches = findTests(history, query);
+        const entries = history(db, positive("last", values.last));
+        const matches = findTests(entries, query);
         const [only, ...others] = matches;
         if (!only) {
           console.error(`No test matches "${query}".`);
@@ -210,7 +227,7 @@ export function main(argv: string[]): number {
           for (const m of matches) console.error(`  ${m.file} > ${m.title}`);
           return 1;
         }
-        const timeline = testTimeline(history, only.testKey);
+        const timeline = testTimeline(entries, only.testKey);
         if (timeline) console.log(renderTimeline(timeline));
         return 0;
       } finally {

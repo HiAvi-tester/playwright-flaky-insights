@@ -59,6 +59,13 @@ npm run flaky -- all --out reports/summary.md --html reports/index.html
 
 Options: `--db`, `--runs-dir`, `--last N` (newest N runs), `--top N`.
 
+Filters for `report`, `all`, `quarantine`, `diff` and `show`:
+
+- `--project NAME` keeps one Playwright project, such as `chromium`.
+- `--file TEXT` keeps spec files whose path contains `TEXT`.
+
+A filter that matches nothing is an error, so a typo can't make a `--fail-above` gate pass. `--last N` picks the runs first, then the filter applies.
+
 Report options:
 
 - `--json FILE` writes the full analysis as JSON, for dashboards and other tools.
