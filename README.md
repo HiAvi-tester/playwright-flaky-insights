@@ -53,13 +53,14 @@ npm run flaky -- all --out reports/summary.md --html reports/index.html
 | `flaky report [--out F] [--html F]`             | Markdown summary to stdout or a file, plus an optional HTML dashboard                                |
 | `flaky all`                                     | `ingest` then `report`                                                                               |
 | `flaky prune --keep N [--dry-run]`              | Delete all but the newest N runs from the database; pruned runs are not re-ingested                  |
+| `flaky diagnose [--out F]`                      | Likely cause of each flaky or broken test, with evidence and a suggested fix                         |
 | `flaky quarantine [--threshold S] [--format F]` | Flaky tests scoring above S (default 0.3) as a `list`, `json`, or a `grep` regex for `--grep-invert` |
 | `flaky diff [--window N] [--out F]`             | What changed: newest N runs vs. the N before (newly flaky, fixed, slower, new failure causes)        |
 | `flaky show <text>`                             | Run-by-run history of one test, matched by part of its title or file                                 |
 
 Options: `--db`, `--runs-dir`, `--last N` (newest N runs), `--top N`.
 
-Filters for `report`, `all`, `quarantine`, `diff` and `show`:
+Filters for `report`, `all`, `diagnose`, `quarantine`, `diff` and `show`:
 
 - `--project NAME` keeps one Playwright project, such as `chromium`.
 - `--file TEXT` keeps spec files whose path contains `TEXT`.
@@ -113,6 +114,13 @@ Each run of a test is _unstable_ if it needed a retry (**flaky** outcome) or fai
 **Slow tests** use p50/p95 of the final attempt's duration over passing runs; the trend compares the median of the newest half of runs with the oldest half.
 
 **Failure clusters** mask volatile parts of the first error line (numbers, quoted strings, URLs, hex ids) and group by the result, so "Timeout 5200ms" and "Timeout 30000ms" count as one root cause.
+
+## How diagnosis works
+
+Each recorded error is matched against known Playwright error patterns, and a test gets its most common cause:
+network or backend, page or browser closed, element not ready or ambiguous, unexpected value, timing, or unrecognised.
+It is a heuristic on error text, not proof. The output shows how many errors agreed and one of them, so you can check.
+The diagnosis also appears in the Markdown summary, the HTML dashboard and the JSON export.
 
 ## License
 

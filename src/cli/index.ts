@@ -17,6 +17,7 @@ import {
   runAndCollect,
 } from "../collector/index.js";
 import {
+  renderDiagnoses,
   renderDiff,
   renderHtml,
   renderJson,
@@ -50,6 +51,9 @@ Commands:
   prune --keep N
            Delete all but the newest N runs from the database. --dry-run only shows what
            would be removed. Pruned runs are not re-ingested.
+  diagnose
+           Likely cause of each flaky or broken test (timing, locator, network, ...), with
+           the evidence and a suggested fix. --out FILE writes it.
   quarantine
            List flaky tests scoring above --threshold (default 0.3), flakiest first.
            --format list (default) | json | grep. "grep" prints a regex for
@@ -66,7 +70,7 @@ Common options:
   --db PATH        database file (default ${DEFAULT_DB})
   --runs-dir DIR   report folder (default ${DEFAULT_RUNS_DIR})
   --last N         only analyse the newest N runs
-  --project NAME   only this Playwright project, e.g. chromium (report, all, quarantine, diff, show)
+  --project NAME   only this Playwright project, e.g. chromium (report, all, diagnose, quarantine, diff, show)
   --file TEXT      only spec files whose path contains TEXT (same commands)
   --top N          rows per table (default 10)
   -h, --help
@@ -129,7 +133,13 @@ export function main(argv: string[]): number {
     case "collect": {
       if (values["no-run"])
         console.log(`saved ${collectReport(DEFAULT_REPORT, values["runs-dir"])}`);
-      else runAndCollect(positive("runs", values.runs) ?? 1, passthrough);
+      else
+        runAndCollect(
+          positive("runs", values.runs) ?? 1,
+          passthrough,
+          console.log,
+          values["runs-dir"],
+        );
       return 0;
     }
     case "ingest":
@@ -175,6 +185,17 @@ export function main(argv: string[]): number {
         const verb = values["dry-run"] ? "would remove" : "removed";
         console.log(`${verb} ${removed.length} run(s), keeping the newest ${keep}`);
         for (const r of removed) console.log(`  ${r.startedAt}`);
+        return 0;
+      } finally {
+        db.close();
+      }
+    }
+    case "diagnose": {
+      const db = openDb(values.db);
+      try {
+        const out = renderDiagnoses(analyze(history(db, positive("last", values.last))).diagnoses);
+        if (values.out) write(values.out, out);
+        else process.stdout.write(out);
         return 0;
       } finally {
         db.close();

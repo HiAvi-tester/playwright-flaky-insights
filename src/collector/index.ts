@@ -27,6 +27,7 @@ export function runAndCollect(
   count: number,
   args: string[] = [],
   log: (msg: string) => void = console.log,
+  runsDir = DEFAULT_RUNS_DIR,
 ): string[] {
   const saved: string[] = [];
   for (let i = 1; i <= count; i++) {
@@ -36,7 +37,7 @@ export function runAndCollect(
       shell: true, // npx is npx.cmd on Windows
     });
     if (res.error) throw res.error;
-    const dest = collectReport();
+    const dest = collectReport(DEFAULT_REPORT, runsDir);
     saved.push(dest);
     log(`  saved ${dest}`);
   }

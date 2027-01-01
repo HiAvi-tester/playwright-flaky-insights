@@ -1,4 +1,4 @@
-import type { Analysis } from "../analysis/index.js";
+import { type Analysis, CAUSES } from "../analysis/index.js";
 import { formatTrend } from "./format.js";
 
 export function escapeHtml(s: string): string {
@@ -36,6 +36,14 @@ export function renderHtml(a: Analysis, generatedAt = new Date()): string {
     ["Test", "Failed runs", "Runs"],
     a.broken.map((t) => [td(t.title), td(String(t.failedRuns), "num"), td(String(t.runs), "num")]),
   );
+  const causes = a.diagnoses
+    .map(
+      (d) =>
+        `<details><summary><b>${e(CAUSES[d.cause].label)}</b> · ${e(d.title)} ` +
+        `<span class=muted>(${d.matching}/${d.errors} errors)</span></summary>` +
+        `<p>${e(d.suggestion)}</p><pre>${e(d.evidence)}</pre></details>`,
+    )
+    .join("");
   const slow = table(
     ["Test", "p50", "p95", "Trend", "Samples"],
     a.slow.map((t) => [
@@ -72,6 +80,7 @@ details{margin:.4rem 0}
 <p class=muted>${a.runCount} runs · ${a.testCount} tests · generated ${e(generatedAt.toISOString())}</p>
 <h2>Flaky tests</h2>${flaky}
 <h2>Consistently failing</h2>${broken}
+<h2>Likely causes</h2>${causes || "<p class=muted>Nothing to diagnose.</p>"}
 <h2>Slowest tests</h2>${slow}
 <h2>Failures by root cause</h2>${clusters || "<p class=muted>No failures recorded.</p>"}
 </body></html>
