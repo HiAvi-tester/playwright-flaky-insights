@@ -1,4 +1,4 @@
-import type { Analysis } from "../analysis/index.js";
+import { type Analysis, CAUSES } from "../analysis/index.js";
 import { formatTrend } from "./format.js";
 
 const pct = (n: number): string => `${(n * 100).toFixed(0)}%`;
@@ -33,6 +33,20 @@ export function renderMarkdown(a: Analysis, opts: ReportOptions = {}): string {
     lines.push("### Consistently failing", "");
     for (const t of a.broken.slice(0, top))
       lines.push(`- ${cell(t.title)} (failed ${t.failedRuns}/${t.runs} runs)`);
+    lines.push("");
+  }
+
+  if (a.diagnoses.length > 0) {
+    lines.push("### Likely causes", "");
+    lines.push(
+      "| Test | Likely cause | Errors matching | Suggested fix |",
+      "| --- | --- | ---: | --- |",
+    );
+    for (const d of a.diagnoses.slice(0, top)) {
+      lines.push(
+        `| ${cell(d.title)} | ${CAUSES[d.cause].label} | ${d.matching}/${d.errors} | ${cell(d.suggestion)} |`,
+      );
+    }
     lines.push("");
   }
 
